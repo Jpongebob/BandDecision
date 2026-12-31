@@ -17,12 +17,12 @@ const PAGE=28;
 function heat(n:number,total:number){const r=total?n/total:0;return r>=1?'bg-brand text-white':r>=0.75?'bg-[#5b8def] text-white':r>=0.5?'bg-[#a9c3f7] text-mine-ink':n>0?'bg-brand-tint text-mine-ink':'border border-dashed border-line-strong bg-white text-faint';}
 
 // 멤버별 (leader only): who is free when, from the same data every member can already read on the 내 일정 calendar.
-// Phone: one member at a time on a month calendar. PC (lg+): members × days from today, four weeks per page.
+// Phone: a month calendar coloured by the picked member (or by head count for 전체), numbers always the head count. PC (lg+): members × days from today, four weeks per page.
 export function MemberAvailability({today,members,available,memberId,plans,heading}:{today:string;members:Member[];available:Row[];memberId:string;plans:PlanDay[];heading:React.ReactNode}){
  const{firstMonth,lastMonth,endDate}=twoMonthWindow(today),months=firstMonth===lastMonth?[firstMonth]:[firstMonth,lastMonth];
  const[sel,setSel]=useState<string>('all'),[month,setMonth]=useState(firstMonth),[page,setPage]=useState(0),[picked,setPicked]=useState<string|null>(null);
- // One thing is explained at a time: picking a member drops the picked day and the other way round.
- const pickMember=(id:string)=>{setSel(id);setPicked(null);},pickDay=(day:string)=>{setSel('all');setPicked(d=>d===day?null:day);};
+ // Member and day are picked independently, so the same day can be compared across members.
+ const pickDay=(day:string)=>setPicked(d=>d===day?null:day);
  // Phone: a long month pushes the names under the bottom menu; scroll just enough to show them.
  const phoneDay=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(picked&&phoneDay.current?.offsetParent)phoneDay.current.scrollIntoView({block:'nearest',behavior:'smooth'});},[picked]);
@@ -75,8 +75,8 @@ export function MemberAvailability({today,members,available,memberId,plans,headi
  {/* Phone */}
  <div className="flex flex-col gap-3 lg:hidden">
   <div role="group" aria-label="멤버 고르기" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]">
-   <button type="button" aria-pressed={sel==='all'} onClick={()=>pickMember('all')} className={chip(sel==='all')}>전체</button>
-   {ordered.map(m=>{const ok=said(m.id,month);return <button type="button" key={m.id} data-member-chip={m.id} aria-pressed={sel===m.id} onClick={()=>pickMember(m.id)} className={chip(sel===m.id,!ok)}>{name(m)}<small className={'text-xs font-semibold '+(sel===m.id?'text-[#cbd5e1]':ok?'text-muted':'text-warn-ink')}>{ok?ahead(m.id,month)+'일':'미응답'}</small></button>;})}
+   <button type="button" aria-pressed={sel==='all'} onClick={()=>setSel('all')} className={chip(sel==='all')}>전체</button>
+   {ordered.map(m=>{const ok=said(m.id,month);return <button type="button" key={m.id} data-member-chip={m.id} aria-pressed={sel===m.id} onClick={()=>setSel(m.id)} className={chip(sel===m.id,!ok)}>{name(m)}<small className={'text-xs font-semibold '+(sel===m.id?'text-[#cbd5e1]':ok?'text-muted':'text-warn-ink')}>{ok?ahead(m.id,month)+'일':'미응답'}</small></button>;})}
   </div>
   <section aria-label="멤버별 달력" className="rounded-[20px] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
    <div className="flex items-center justify-center gap-1"><button type="button" aria-label="이전 달" onClick={()=>moveMonth(-1)} disabled={month<=firstMonth} className="grid size-11 place-items-center rounded-xl text-ink-2 disabled:text-line-strong"><ChevronLeft size={22}/></button><h2 aria-live="polite" className="min-w-32 text-center text-lg font-bold">{year}년 {index+1}월</h2><button type="button" aria-label="다음 달" onClick={()=>moveMonth(1)} disabled={month>=lastMonth} className="grid size-11 place-items-center rounded-xl text-ink-2 disabled:text-line-strong"><ChevronRight size={22}/></button></div>
@@ -85,22 +85,22 @@ export function MemberAvailability({today,members,available,memberId,plans,headi
    <div className="mt-2 grid grid-cols-7 gap-1">{Array.from({length:blanks},(_,i)=><span key={'b'+i}/>)}{days.map(day=>{
     const past=day<today,plan=planByDate.get(day),n=countByDate.get(day)??0,mine=chosen?can(chosen.id,day):false;
     const state=past?'past':plan?'plan':chosen?(mine?'yes':'no'):'count';
-    const tone=past?'border border-surface-2 bg-surface-2 text-faint':plan?(chosen&&planState(plan,chosen.id)==='참석'?'border border-plan-dot bg-plan-dot text-white':'border border-plan-line bg-plan-bg text-plan-ink'):chosen?(mine?'border border-mine-line bg-brand-tint text-mine-ink':'border border-line bg-white text-faint'):heat(n,total);
-    const small=past?'':plan?(chosen?'합주 '+planState(plan,chosen.id):'합주'):chosen?(mine?'가능':''):n+'/'+total;
-    const on=picked===day,label=dayLabel(day)+', '+(day===today?'오늘, ':'')+(past?'지난 날':plan?(chosen?name(chosen)+' '+small:'합주 확정'):chosen?name(chosen)+(mine?' 가능':' 안 냄'):n+'/'+total+'명 가능');
+    const tone=past?'border border-surface-2 bg-surface-2 text-faint':plan?(chosen&&planState(plan,chosen.id)==='참석'?'border border-plan-dot bg-plan-dot text-white':'border border-plan-line bg-plan-bg text-plan-ink'):chosen?(mine?'border border-mine-line bg-brand-tint text-mine-ink':'border border-line bg-white text-muted'):heat(n,total);
+    const small=past?'':plan?(chosen?'합주 '+planState(plan,chosen.id):'합주'):n+'/'+total;
+    const on=picked===day,label=dayLabel(day)+', '+(day===today?'오늘, ':'')+(past?'지난 날':plan?(chosen?name(chosen)+' '+small:'합주 확정'):(chosen?name(chosen)+(mine?' 가능, ':' 안 냄, '):'')+n+'/'+total+'명 가능');
     const box='relative flex h-12 min-w-0 flex-col items-center justify-center rounded-xl leading-tight '+tone+(on?' shadow-[0_0_0_3px_#101828]':'');
     const inside=<>
      {chosen&&mine&&!past&&!plan&&<Check aria-hidden="true" strokeWidth={4} className="absolute right-[3px] top-[3px] size-[9px] text-brand-ink"/>}
      {day===today&&<span aria-hidden="true" className="absolute left-1 top-1 size-1.5 rounded-full bg-current"/>}
      <span className="text-[15px] font-bold">{Number(day.slice(8))}</span>{small&&<span className="whitespace-nowrap text-[10px] font-bold tracking-tight">{small}</span>}
     </>;
-    // 전체: tap a day to see who can and cannot come. One member's calendar is read-only.
-    return chosen||past?<div key={day} data-member-day={day} data-state={state} aria-label={label} className={box}>{inside}</div>
+    // Tap a day to see who can and cannot come, whoever is picked above.
+    return past?<div key={day} data-member-day={day} data-state={state} aria-label={label} className={box}>{inside}</div>
      :<button type="button" key={day} data-member-day={day} data-state={state} aria-label={label} aria-pressed={on} aria-current={day===today?'date':undefined} onClick={()=>pickDay(day)} className={box+' focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'}>{inside}</button>;
    })}</div>
-   <div aria-hidden="true" className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 px-0.5 text-xs font-semibold text-ink-2">{chosen?<><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] border border-mine-line bg-brand-tint"/>{name(chosen)} 가능</span><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] border border-line bg-white"/>안 냄</span><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] bg-plan-dot"/>합주 참석</span><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] border border-plan-line bg-plan-bg"/>합주 불참</span></>:<><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] bg-brand"/>진할수록 많이 가능</span><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] border border-plan-line bg-plan-bg"/>합주 확정</span></>}</div>
+   <div aria-hidden="true" className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 px-0.5 text-xs font-semibold text-ink-2">{chosen?<><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] border border-mine-line bg-brand-tint"/>{name(chosen)} 가능</span><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] border border-line bg-white"/>안 냄</span><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] bg-plan-dot"/>합주 참석</span><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] border border-plan-line bg-plan-bg"/>합주 불참</span><span>숫자는 전체 가능 인원</span></>:<><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] bg-brand"/>진할수록 많이 가능</span><span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] border border-plan-line bg-plan-bg"/>합주 확정</span></>}</div>
   </section>
-  <section aria-label="요약" className="flex flex-col gap-3 rounded-[20px] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">{chosen?summaryCard(chosen.id):<>{picked?<div ref={phoneDay} className="scroll-mb-[calc(100px+env(safe-area-inset-bottom))]">{dayCard(picked)}</div>:<p className="text-sm font-semibold text-brand-ink">날짜를 누르면 누가 되고 안 되는지 보여요</p>}<div className="border-t border-line pt-3">{bestCard}</div><div className="border-t border-line pt-3">{silentCard}</div></>}</section>
+  <section aria-label="요약" className="flex flex-col gap-3 rounded-[20px] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">{picked?<div ref={phoneDay} className="scroll-mb-[calc(100px+env(safe-area-inset-bottom))]">{dayCard(picked)}</div>:<p className="text-sm font-semibold text-brand-ink">날짜를 누르면 누가 되고 안 되는지 보여요</p>}{chosen?<div className="border-t border-line pt-3">{summaryCard(chosen.id)}</div>:<><div className="border-t border-line pt-3">{bestCard}</div><div className="border-t border-line pt-3">{silentCard}</div></>}</section>
  </div>
 
  {/* PC */}
@@ -111,7 +111,7 @@ export function MemberAvailability({today,members,available,memberId,plans,headi
     <span/>
     {pageDays.map((d,i)=>{const first=i===0||d.slice(8)==='01',w=weekdayShort(d);return <button type="button" key={d} data-day-head={d} aria-pressed={picked===d} aria-label={dayLabel(d)+' 누가 되는지 보기'} onClick={()=>pickDay(d)} className={'flex flex-col items-center rounded-t-md pb-1 leading-tight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand '+(picked===d?'bg-brand-tint ':'hover:bg-surface-2 ')+(i>0&&d.slice(8)==='01'?'border-l-2 border-line-strong':'')}><em className="h-3 whitespace-nowrap text-[10px] font-bold not-italic text-muted">{first?monthLabel(monthOf(d)):''}</em><b className="text-[13px] font-bold">{Number(d.slice(8))}</b><small className={'text-[10px] font-semibold '+(w==='일'?'text-danger':w==='토'?'text-brand-ink':'text-muted')}>{w}</small></button>;})}
     {ordered.map(m=>{const on=sel===m.id,c=rowCount(m.id);return <div key={m.id} data-member-row={m.id} className="contents">
-     <button type="button" aria-pressed={on} onClick={()=>pickMember(on?'all':m.id)} className={'-ml-1.5 flex h-[34px] min-w-0 items-center gap-2 rounded-lg pl-1.5 pr-1.5 text-left text-sm '+(on?'bg-brand-tint':'hover:bg-surface-2')}><span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 text-[11px] font-bold text-ink-2">{[...name(m)][0]}</span><b className="min-w-0 truncate font-bold">{name(m)}</b><small className="shrink-0 text-xs text-muted">{m.part}</small><span className={'ml-auto shrink-0 whitespace-nowrap text-xs font-bold '+(c.wait?'text-warn-ink':'text-ink-2')}>{c.text}</span></button>
+     <button type="button" aria-pressed={on} onClick={()=>setSel(on?'all':m.id)} className={'-ml-1.5 flex h-[34px] min-w-0 items-center gap-2 rounded-lg pl-1.5 pr-1.5 text-left text-sm '+(on?'bg-brand-tint':'hover:bg-surface-2')}><span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 text-[11px] font-bold text-ink-2">{[...name(m)][0]}</span><b className="min-w-0 truncate font-bold">{name(m)}</b><small className="shrink-0 text-xs text-muted">{m.part}</small><span className={'ml-auto shrink-0 whitespace-nowrap text-xs font-bold '+(c.wait?'text-warn-ink':'text-ink-2')}>{c.text}</span></button>
      {pageDays.map((d,i)=>{const plan=planByDate.get(d),yes=can(m.id,d),st=plan?planState(plan,m.id):'';return <span key={d} data-cell={d} data-state={plan?'plan-'+st:yes?'yes':'no'} onClick={()=>pickDay(d)} title={name(m)+' · '+dayLabel(d)+' · '+(plan?'합주 '+st:yes?'가능':'안 냄')} className={'h-[34px] cursor-default rounded-md border '+(plan?(st==='참석'?'border-plan-dot bg-plan-dot':'border-plan-line bg-plan-bg'):yes?'border-brand bg-brand':'border-line bg-white')+(i>0&&d.slice(8)==='01'?' ml-px':'')+(on||picked===d?' shadow-[inset_0_0_0_1.5px_#101828]':'')}/>;})}
     </div>;})}
     <span className="mt-1 flex items-center border-t border-line pt-1.5 text-xs font-bold text-muted">가능 인원</span>
@@ -120,7 +120,7 @@ export function MemberAvailability({today,members,available,memberId,plans,headi
    <div aria-hidden="true" className="mt-3.5 flex flex-wrap gap-4 text-xs font-semibold text-ink-2"><span className="inline-flex items-center gap-1.5"><span className="size-3.5 rounded-[4px] bg-brand"/>가능</span><span className="inline-flex items-center gap-1.5"><span className="size-3.5 rounded-[4px] border border-line bg-white"/>안 냄</span><span className="inline-flex items-center gap-1.5"><span className="size-3.5 rounded-[4px] bg-plan-dot"/>합주 참석</span><span className="inline-flex items-center gap-1.5"><span className="size-3.5 rounded-[4px] border border-plan-line bg-plan-bg"/>합주 불참</span><span className="inline-flex items-center gap-1.5"><span className="size-3.5 rounded-[4px] bg-white shadow-[inset_0_0_0_1.5px_#101828]"/>고른 멤버·날짜</span></div>
   </section>
   <div className="grid grid-cols-2 gap-3">
-   <section aria-label="요약" className="rounded-2xl bg-white px-[18px] py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">{chosen?summaryCard(chosen.id):picked?dayCard(picked):bestCard}</section>
+   <section aria-label="요약" className="rounded-2xl bg-white px-[18px] py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">{picked&&dayCard(picked)}{chosen?<div className={picked?'mt-3 border-t border-line pt-3':''}>{summaryCard(chosen.id)}</div>:!picked&&bestCard}</section>
    <section aria-label="미응답" className="rounded-2xl bg-white px-[18px] py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">{silentCard}</section>
   </div>
  </div>

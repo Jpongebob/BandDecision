@@ -1,5 +1,9 @@
 # BandDecision Web Progress
 
+### 2026-12-31 멤버 선택 중 날짜별 가능 인원과 명단 표시
+- feat/member-day-detail 추가 커밋 1b8fb3f 병합. 모바일에서 선택 멤버의 가능 여부와 전체 인원수를 함께 표시하고 PC와 모바일에서 날짜 명단과 멤버 요약을 함께 조회.
+- npm test 51개 파일 335개, npm run lint, npm run build 통과. PC·모바일은 컴포넌트 테스트로 검증. 추가 SQL 없음.
+
 ### 2026-12-31 멤버별 일정의 날짜별 명단 병합
 - PR #9 (b53c8f0) 병합. 밴드장이 모바일 달력이나 PC 표에서 날짜별 가능·안 됨·미응답 명단과 확정 합주 참석·불참 명단을 확인할 수 있음.
 - npm test 51개 파일 334개 통과, npm run lint 및 npm run build 통과. 브라우저 실기기 미검증. 추가 SQL 없음.
