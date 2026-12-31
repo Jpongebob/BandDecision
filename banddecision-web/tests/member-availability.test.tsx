@@ -79,6 +79,36 @@ describe('멤버별 (leader only)',()=>{
   fireEvent.click(screen.getByRole('button',{name:'다음 4주'}));
   expect(screen.getByRole('heading',{name:'12월 21일 – 12월 31일'})).toBeTruthy();
  });
+ it('phone 전체: tapping a day lists who can, who cannot and who has not answered',()=>{
+  render(createElement(ScheduleView,{...props,leader:true}));
+  fireEvent.click(screen.getByRole('button',{name:'멤버별'}));
+  const phone=()=>screen.getAllByRole('region',{name:'요약'})[0],day=(d:string)=>document.querySelector('[data-member-day="'+d+'"]') as HTMLElement;
+  const group=(g:string)=>phone().querySelector('[data-day-group="'+g+'"]')?.textContent;
+  expect(phone().querySelector('[data-day-detail]')).toBeNull();
+  fireEvent.click(day('2026-11-24'));
+  expect(day('2026-11-24').getAttribute('aria-pressed')).toBe('true');
+  expect(phone().textContent).toContain('2/4명 가능');
+  expect(group('가능')).toBe('가능 2나기타Ann보컬');expect(group('안 됨')).toBe('안 됨 1Bo드럼');expect(group('미응답')).toBe('미응답 1Cy건반');
+  // A confirmed rehearsal shows its saved attendance.
+  fireEvent.click(day('2026-11-28'));
+  expect(group('참석')).toBe('참석 2나Ann');expect(group('불참')).toBe('불참 2BoCy');
+  // Past days cannot be picked; the same day again closes; another month starts without a pick.
+  expect(day('2026-11-22').tagName).toBe('DIV');
+  fireEvent.click(day('2026-11-28'));expect(phone().querySelector('[data-day-detail]')).toBeNull();
+  fireEvent.click(day('2026-11-24'));fireEvent.click(screen.getByRole('button',{name:'다음 달'}));
+  expect(phone().querySelector('[data-day-detail]')).toBeNull();
+ });
+ it('PC: a day header or a cell opens the same day detail, and a member replaces it',()=>{
+  render(createElement(ScheduleView,{...props,leader:true}));
+  fireEvent.click(screen.getByRole('button',{name:'멤버별'}));
+  const pc=()=>screen.getAllByRole('region',{name:'요약'})[1];
+  fireEvent.click(document.querySelector('[data-day-head="2026-12-02"]')!);
+  expect(pc().querySelector('[data-day-detail="2026-12-02"]')?.textContent).toContain('미응답 2');
+  fireEvent.click(document.querySelector('[data-member-row="b"] [data-cell="2026-11-24"]')!);
+  expect(pc().querySelector('[data-day-detail="2026-11-24"]')?.textContent).toContain('안 됨 1');
+  fireEvent.click(document.querySelector('[data-member-row="a"] button')!);
+  expect(pc().querySelector('[data-day-detail]')).toBeNull();expect(pc().querySelector('[data-member-summary="a"]')).toBeTruthy();
+ });
  it('unsaved picks in 내 일정 survive a trip to 멤버별',()=>{
   render(createElement(ScheduleView,{...props,leader:true}));
   const cell=()=>document.querySelector('[data-day="2026-11-26"]') as HTMLButtonElement;
