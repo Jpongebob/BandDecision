@@ -19,9 +19,9 @@ function MyVoteChip({choice}:{choice?:'yes'|'no'}){
 
 // 합주곡 list cards (detailed=false) and the song detail screen (detailed=true).
 export function SongList({
-  memberId,userId,participants,songs,detailed=false,difficultyEnabled=false,emptyText,canManage=false,
+  memberId,userId,participants,songs,detailed=false,difficultyEnabled=false,emptyText,canManage=false,developerView=false,
 }:{
-  bandId:string;memberId:string;userId?:string;participants:Participant[];songs:SongInput[];detailed?:boolean;difficultyEnabled?:boolean;emptyText?:string;canManage?:boolean;register?:boolean;
+  bandId:string;memberId:string;userId?:string;participants:Participant[];songs:SongInput[];detailed?:boolean;difficultyEnabled?:boolean;emptyText?:string;canManage?:boolean;developerView?:boolean;register?:boolean;
 }){
  const parts=[...new Map(participants.map(p=>[p.partKey,p])).values()];
  const canVote=participants.some(p=>p.id===memberId),total=participants.length;
@@ -66,6 +66,10 @@ export function SongList({
 
     </ActionForm>;})}</div>:<p className="text-[15px] text-muted">등록된 밴드 파트가 없어요.</p>}
    </div></details></Card>}
+   {developerView&&!canManage&&<Card aria-label="곡 관리 조회" className="space-y-2 p-4">
+    <h2 className="font-bold">곡 관리 · 조회 전용</h2>
+    <p className="text-sm">{song.confirmedAt?'확정곡':'후보곡'} · 밴드장은 곡 정보 수정, {song.confirmedAt?'확정 해제':'곡 확정'}, 삭제를 할 수 있어요.</p>
+   </Card>}
    {manage&&<Card aria-label="곡 관리" className="flex flex-col gap-2.5 p-4"><h2 className="text-[17px] font-bold">곡 관리</h2>
     <dl className="flex flex-col gap-0.5 text-sm leading-5">{[['수정','올린 사람 · 밴드장'],['확정','밴드장'],['삭제','밴드장 · 다른 멤버 투표가 없으면 올린 사람도']].map(([k,v])=><div key={k} className="flex gap-2.5"><dt className="w-8 shrink-0 font-bold text-ink-2">{k}</dt><dd className="text-muted">{v}</dd></div>)}</dl>
     <div className={'grid items-start gap-2 '+(canManage?'grid-cols-2':'')}><EditSongSheet songId={song.id} title={song.title} artist={song.artist}/>

@@ -6,7 +6,7 @@ import { setMemberSkillEnabledAction,setDirectBandEntryAction,changeMemberPinAct
 import { createClient } from '@/lib/supabase/server';
 
 type SettingsMember={id:string;user_id:string;profiles:{nickname:string}|{nickname:string}[]|null};
-export async function BandAccessSettings({ bandId, roster, settingsResult }: { bandId: string; roster?:SettingsMember[]; settingsResult?:{data:unknown;error:unknown} }) {
+export async function BandAccessSettings({ bandId, roster, settingsResult, developerView=false }: { bandId: string; developerView?:boolean; roster?:SettingsMember[]; settingsResult?:{data:unknown;error:unknown} }) {
   const db = await createClient();
   if (!db) return null;
   const { data, error } = settingsResult??await db.rpc('band_login_settings');
@@ -23,6 +23,12 @@ export async function BandAccessSettings({ bandId, roster, settingsResult }: { b
   }
   return <Card className="space-y-5 border-blue-200">
     <div><CardTitle>밴드 코드 접속</CardTitle>{settings.code ? <><p className="mt-3 break-all font-mono text-2xl font-black tracking-widest">{settings.code}</p><p className="mt-2 text-sm text-slate-600">코드와 공용 비밀번호를 멤버들에게 공유하세요. 개인 PIN은 공유하지 마세요.</p></> : <p className="mt-2 text-sm text-slate-600">밴드장이 공용 비밀번호를 설정하면 밴드 코드로 접속할 수 있습니다.</p>}</div>
+    {developerView&&settings.role==='member'&&<section aria-label="밴드 설정 조회" className="space-y-2 rounded-xl bg-surface-2 p-4">
+      <h3 className="font-bold">개발자 · 조회 전용</h3>
+      <p>멤버 실력 기능 · {settings.skill_enabled?'켜짐':'꺼짐'}</p>
+      <p>사이트 시작 화면 · {settings.direct_entry_enabled?'프로필 선택·PIN 입력':'밴드 코드·공용 비밀번호 입력'}</p>
+      <p className="text-sm text-muted">밴드장이 초대 링크와 공용 비밀번호를 관리하고 다른 멤버의 PIN을 초기화할 수 있어요.</p>
+    </section>}
     {settings.role === 'leader' && <>
       <section aria-label="멤버 실력 기능" className="rounded-xl border border-slate-200 p-4"><h3 className="font-bold">멤버 실력 기능 · {settings.skill_enabled?'켜짐':'꺼짐'}</h3><p className="mt-2 text-sm text-slate-600">끄면 멤버 실력과 곡의 파트별 난이도를 표시하지 않고, 입력 없이 투표로만 추천합니다. 다시 켜면 기존 값으로 복구됩니다.</p><ActionForm action={setMemberSkillEnabledAction} submit={settings.skill_enabled?'실력 기능 끄기':'실력 기능 켜기'} className="mt-3 max-w-sm"><input type="hidden" name="enabled" value={settings.skill_enabled?'false':'true'}/></ActionForm></section>
 

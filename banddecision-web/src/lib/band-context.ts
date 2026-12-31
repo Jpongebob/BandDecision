@@ -2,17 +2,20 @@ import { cache } from 'react';
 import type { createClient } from '@/lib/supabase/server';
 
 type Database = NonNullable<Awaited<ReturnType<typeof createClient>>>;
-export type BandSnapshot = { actorId: string; member: ActiveMember | null; band: { id: string; name: string; skill_enabled?:boolean } | null };
-export type ActiveMember = { id: string; band_id: string; role: string; part_label: string };
+export type BandSnapshot = { actorId: string; member: ActiveMember | null; band: { id: string; name: string; leader_user_id?:string; skill_enabled?:boolean } | null };
+export type ActiveMember = { id: string; band_id: string; role: string; developer_view?: boolean; part_label: string };
 type BandContext =
-  | { status: 'ready'; member: ActiveMember; band: { id: string; name: string; skill_enabled?:boolean } }
+  | { status: 'ready'; member: ActiveMember; band: { id: string; name: string; leader_user_id?:string; skill_enabled?:boolean } }
   | { status: 'none' }
   | { status: 'error'; code: string };
 
 function safeCode(code?: string) {
   return code && /^[A-Za-z0-9_]{1,64}$/.test(code) ? code : 'BAND_LOAD_FAILED';
 }
-export const getActiveMember = cache(async function getActiveMember(db: Database, actorId: string, snapshot?: BandSnapshot) {
+export const getActiveMember = cache(async function getActiveMember(db: Database, actorId: string, snapshot?: BandSnapshot): Promise<{
+  data: ActiveMember | null;
+  error: { code: string } | null;
+}> {
   if (snapshot) {
     if (snapshot.actorId !== actorId || Boolean(snapshot.member) !== Boolean(snapshot.band) || (snapshot.member && snapshot.member.band_id !== snapshot.band?.id))
       return { data: null, error: { code: 'BAND_CONTEXT_INVALID' } };

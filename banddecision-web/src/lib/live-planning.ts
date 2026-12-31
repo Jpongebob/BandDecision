@@ -25,13 +25,13 @@ export async function loadVerifiedPlanningPage(db:SupabaseClient,kind:'attendanc
  })();
  const contextPromise=membershipPromise.then(async context=>context?{...context,plans:includePlans?await loadPlans(db,context.member.band_id):undefined}:null);
  const planningRequest=()=>kind==='songs'?db.rpc('band_song_context',{p_song:songId}):db.rpc(kind==='attendance'?'band_attendance_context':'band_planning_context');
- // Members only read confirmed snapshots: do not load all votes, dates and difficulties.
+ const canViewPlanning=(member:VerifiedPlanningPage<LivePlanning>['member'])=>member.role==='leader'||member.developer_view===true;
  const planningPromise=includePlans&&kind==='full'
-  ?membershipPromise.then(context=>context?.member.role==='leader'?planningRequest():null)
+  ?membershipPromise.then(context=>context&&canViewPlanning(context.member)?planningRequest():null)
   :planningRequest();
  const[context,result]=await Promise.all([contextPromise,planningPromise]);
  if(!context)return null;
- if(includePlans&&kind==='full'&&context.member.role!=='leader')return {...context,data:null};
+ if(includePlans&&kind==='full'&&!canViewPlanning(context.member))return {...context,data:null};
  if(!result)throw new Error('DATA_LOAD_FAILED');
  const parsed=(kind==='attendance'?attendanceSchema:schema).safeParse(result.data);
  if(result.error||!parsed.success||parsed.data.band_id!==context.member.band_id)throw new Error('DATA_LOAD_FAILED');
