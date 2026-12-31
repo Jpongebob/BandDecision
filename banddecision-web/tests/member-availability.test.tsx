@@ -98,7 +98,25 @@ describe('멤버별 (leader only)',()=>{
   fireEvent.click(day('2026-11-24'));fireEvent.click(screen.getByRole('button',{name:'다음 달'}));
   expect(phone().querySelector('[data-day-detail]')).toBeNull();
  });
- it('PC: a day header or a cell opens the same day detail, and a member replaces it',()=>{
+ it('phone, one member: colour is that member, the number is everyone, and a tapped day lists who can',()=>{
+  render(createElement(ScheduleView,{...props,leader:true}));
+  fireEvent.click(screen.getByRole('button',{name:'멤버별'}));
+  const chips=screen.getByRole('group',{name:'멤버 고르기'}),phone=()=>screen.getAllByRole('region',{name:'요약'})[0],day=(d:string)=>document.querySelector('[data-member-day="'+d+'"]') as HTMLElement;
+  fireEvent.click(within(chips).getByRole('button',{name:/Bo/}));
+  expect(day('2026-11-24').dataset.state).toBe('no');expect(day('2026-11-24').textContent).toBe('242/4');expect(day('2026-11-25').textContent).toBe('250/4');
+  expect(day('2026-11-24').getAttribute('aria-label')).toContain('Bo 안 냄, 2/4명 가능');
+  fireEvent.click(day('2026-11-24'));
+  expect(within(chips).getByRole('button',{name:/Bo/}).getAttribute('aria-pressed')).toBe('true');
+  expect(phone().querySelector('[data-day-group="가능"]')?.textContent).toBe('가능 2나기타Ann보컬');expect(phone().querySelector('[data-day-group="안 됨"]')?.textContent).toBe('안 됨 1Bo드럼');
+  expect(phone().querySelector('[data-member-summary="b"]')).toBeTruthy();
+  // Another member keeps the day, only the colours change.
+  fireEvent.click(within(chips).getByRole('button',{name:/Ann/}));
+  expect(day('2026-11-24').dataset.state).toBe('yes');expect(day('2026-11-24').textContent).toBe('242/4');
+  expect(phone().querySelector('[data-day-detail="2026-11-24"]')).toBeTruthy();
+  fireEvent.click(day('2026-11-28'));
+  expect(phone().querySelector('[data-day-group="참석"]')?.textContent).toBe('참석 2나Ann');
+ });
+ it('PC: a day header or a cell opens the same day detail, next to a picked member',()=>{
   render(createElement(ScheduleView,{...props,leader:true}));
   fireEvent.click(screen.getByRole('button',{name:'멤버별'}));
   const pc=()=>screen.getAllByRole('region',{name:'요약'})[1];
@@ -107,6 +125,8 @@ describe('멤버별 (leader only)',()=>{
   fireEvent.click(document.querySelector('[data-member-row="b"] [data-cell="2026-11-24"]')!);
   expect(pc().querySelector('[data-day-detail="2026-11-24"]')?.textContent).toContain('안 됨 1');
   fireEvent.click(document.querySelector('[data-member-row="a"] button')!);
+  expect(pc().querySelector('[data-day-detail="2026-11-24"]')).toBeTruthy();expect(pc().querySelector('[data-member-summary="a"]')).toBeTruthy();
+  fireEvent.click(document.querySelector('[data-total="2026-11-24"]')!);
   expect(pc().querySelector('[data-day-detail]')).toBeNull();expect(pc().querySelector('[data-member-summary="a"]')).toBeTruthy();
  });
  it('unsaved picks in 내 일정 survive a trip to 멤버별',()=>{
